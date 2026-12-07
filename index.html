@@ -1,137 +1,742 @@
-<script type="module">
-  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-  import { getFirestore, collection, addDoc, doc, updateDoc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>マドグチ — ゼミ質問ボックス</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+JP:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
-  const firebaseConfig = {
-    apiKey: "AIzaSyCxPRI1PqZxH-MjxBYrCBL5ZJu9Qs9JkIE",
-    authDomain: "nmasu-475fc.firebaseapp.com",
-    projectId: "nmasu-475fc",
-    storageBucket: "nmasu-475fc.firebasestorage.app",
-    messagingSenderId: "435529346451",
-    appId: "1:435529346451:web:7ea39b599044b89ce3cc66",
-    measurementId: "G-WE0XX7H3G9"
-  };
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Display"', '"Inter"', '"Noto Sans JP"', '"Hiragino Sans"', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        'glass': '0 8px 32px rgba(31, 38, 135, 0.06), inset 0 1px 1px rgba(255, 255, 255, 0.85)',
+                        'glass-hover': '0 14px 40px rgba(31, 38, 135, 0.09), inset 0 1px 1px rgba(255, 255, 255, 0.95)',
+                        'glass-sm': '0 4px 16px rgba(31, 38, 135, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.8)',
+                        'pickup': '0 8px 32px rgba(0, 122, 255, 0.12), inset 0 1px 1px rgba(255, 255, 255, 0.9)',
+                    }
+                }
+            }
+        }
+    </script>
 
-  const app = initializeApp(firebaseConfig);
-  const db = getFirestore(app);
+    <style>
+        body {
+            background-color: #f2f4f8;
+            color: #1d1d1f;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            overflow-x: hidden;
+        }
+        .ambient-bg {
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            background:
+                radial-gradient(circle at 15% 15%, rgba(190, 220, 255, 0.75) 0%, transparent 45%),
+                radial-gradient(circle at 85% 20%, rgba(225, 210, 255, 0.65) 0%, transparent 45%),
+                radial-gradient(circle at 50% 85%, rgba(200, 238, 255, 0.6) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(255, 224, 235, 0.5) 0%, transparent 45%),
+                linear-gradient(180deg, #f5f7fb 0%, #eef2f9 100%);
+            animation: ambientShift 18s ease-in-out infinite alternate;
+        }
+        @keyframes ambientShift {
+            0% { transform: scale(1) translate(0, 0); }
+            100% { transform: scale(1.06) translate(-1%, 1.5%); }
+        }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.58);
+            backdrop-filter: blur(28px) saturate(180%);
+            -webkit-backdrop-filter: blur(28px) saturate(180%);
+            border: 1px solid rgba(255, 255, 255, 0.75);
+        }
+        .glass-panel-strong {
+            background: rgba(255, 255, 255, 0.72);
+            backdrop-filter: blur(36px) saturate(200%);
+            -webkit-backdrop-filter: blur(36px) saturate(200%);
+            border: 1px solid rgba(255, 255, 255, 0.88);
+        }
+        .glass-input {
+            background: rgba(255, 255, 255, 0.45);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.7);
+            transition: all 0.25s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+        .glass-input:focus {
+            background: rgba(255, 255, 255, 0.82);
+            border-color: rgba(0, 113, 227, 0.45);
+            box-shadow: 0 0 0 4px rgba(0, 113, 227, 0.1);
+            outline: none;
+        }
+        .glass-pickup {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.72) 0%, rgba(235, 246, 255, 0.65) 100%);
+            border: 1px solid rgba(0, 122, 255, 0.28);
+        }
+        .ios-switch {
+            position: relative;
+            width: 44px;
+            height: 26px;
+            background: rgba(120, 120, 128, 0.2);
+            border-radius: 9999px;
+            transition: background-color 0.25s ease;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .ios-switch[data-checked="true"] {
+            background: #0071e3;
+        }
+        .ios-switch-thumb {
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 22px;
+            height: 22px;
+            background: #ffffff;
+            border-radius: 50%;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+            transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .ios-switch[data-checked="true"] .ios-switch-thumb {
+            transform: translateX(18px);
+        }
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(12px) scale(0.99); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .animate-fade-up {
+            animation: fadeUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-blue-500/20 selection:text-blue-900">
+    <div class="ambient-bg" aria-hidden="true"></div>
+    <div id="toast-container" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none w-[90%] max-w-sm"></div>
 
-  const STORAGE_PROFILE_KEY = 'madoguchi_local_profile_v1';
-  const LOCAL_UID = 'local-user-1';
+    <div id="image-lightbox" onclick="closeLightbox()" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-md cursor-zoom-out">
+        <button type="button" onclick="closeLightbox()" class="absolute top-5 right-5 w-10 h-10 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center backdrop-blur-md cursor-pointer" aria-label="閉じる">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+        <img id="lightbox-img" src="" alt="拡大画像" onclick="event.stopPropagation()" class="max-w-full max-h-[85vh] rounded-2xl shadow-2xl object-contain cursor-default animate-fade-up">
+    </div>
 
-  let currentUser = null;
-  let selectedRoleInModal = 'student';
-  let pendingAvatarDataUrl = '';
-  let pendingQuestionImageUrl = '';
-  const pendingAnswerImages = {};
-  let isAnonymous = true;
-  let currentFilter = 'all';
-  let questions = [];
+    <div id="auth-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-900/10 backdrop-blur-md transition-opacity duration-200">
+        <div class="glass-panel-strong shadow-glass w-full max-w-md rounded-[28px] p-7 sm:p-9 animate-fade-up relative">
+            <button id="close-auth-btn" onclick="closeAuthModal()" class="hidden absolute top-5 right-5 w-8 h-8 rounded-full bg-black/5 hover:bg-black/10 flex items-center justify-center text-slate-500 cursor-pointer" aria-label="閉じる">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
 
-  function loadState() {
-    try {
-      const rawProfile = localStorage.getItem(STORAGE_PROFILE_KEY);
-      if (rawProfile) currentUser = JSON.parse(rawProfile);
-    } catch (e) {
-      currentUser = null;
-    }
-  }
+            <div class="text-center mb-7">
+                <div class="w-14 h-14 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-white/90 to-white/40 border border-white/80 shadow-glass-sm flex items-center justify-center text-[#0071e3]">
+                    <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 8.511c.884.284 1.5 1.128 1.5 2.097v4.286c0 1.136-.847 2.1-1.98 2.193-.34.027-.68.052-1.02.072v3.091l-3-3c-1.354 0-2.694-.055-4.02-.163a2.115 2.115 0 01-.825-.242m9.345-8.334a2.126 2.126 0 00-.476-.095 48.64 48.64 0 00-8.048 0c-1.131.094-1.976 1.057-1.976 2.192v4.286c0 .837.46 1.58 1.155 1.951m9.345-8.334V6.637c0-1.621-1.152-3.026-2.76-3.235A48.455 48.455 0 0011.25 3c-2.115 0-4.198.137-6.24.402-1.608.209-2.76 1.614-2.76 3.235v6.226c0 1.621 1.152 3.026 2.76 3.235.577.075 1.157.14 1.74.194V21l4.155-4.155" />
+                    </svg>
+                </div>
+                <h1 id="auth-title" class="text-2xl font-semibold tracking-tight text-slate-900">マドグチ</h1>
+                <p id="auth-subtitle" class="text-sm text-slate-500 mt-1.5">アカウントを設定して始めましょう</p>
+            </div>
 
-  function initApp() {
-    loadState();
-    selectRole('student');
-    document.getElementById('auth-form').addEventListener('submit', handleAuthSubmit);
-    document.getElementById('question-form').addEventListener('submit', handleQuestionSubmit);
+            <form id="auth-form" class="space-y-5">
+                <div class="flex flex-col items-center">
+                    <div class="relative">
+                        <div id="auth-avatar-preview" class="w-20 h-20 rounded-full bg-white/60 border-2 border-white shadow-glass-sm flex items-center justify-center overflow-hidden text-slate-400">
+                            <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
+                            </svg>
+                        </div>
+                        <label for="avatar-file-input" class="absolute -bottom-1 -right-1 w-8 h-8 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white shadow-md flex items-center justify-center cursor-pointer" title="写真をアップロード">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z" />
+                            </svg>
+                        </label>
+                        <input type="file" id="avatar-file-input" accept="image/*" class="hidden" onchange="handleAvatarFileChange(event)">
+                    </div>
+                    <div class="flex items-center gap-3 mt-2">
+                        <label for="avatar-file-input" class="text-xs font-medium text-[#0071e3] hover:underline cursor-pointer">アイコン写真を選択</label>
+                        <button type="button" id="remove-avatar-btn" onclick="removePendingAvatar()" class="hidden text-xs font-medium text-slate-400 hover:text-rose-500 cursor-pointer">削除</button>
+                    </div>
+                </div>
 
-    // 【書き換え】Firestoreから質問一覧をリアルタイム監視して描画
-    onSnapshot(query(collection(db, "questions"), orderBy("createdAtMs", "desc")), (snapshot) => {
-      questions = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      renderQuestions();
-    });
+                <div>
+                    <label for="user-name-input" class="block text-xs font-medium text-slate-500 uppercase tracking-wider mb-2 ml-1">お名前</label>
+                    <input type="text" id="user-name-input" required maxlength="24" placeholder="例：佐藤 健太" class="glass-input w-full px-4 py-3.5 rounded-2xl text-base text-slate-800 placeholder-slate-400">
+                </div>
 
-    if (currentUser) enterApp(false);
-    else openAuthModal();
-  }
+                <div>
+                    <label class="block text-xs font-medium text-slate-500 uppercase tracking-wider mb-2 ml-1">立場</label>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button type="button" id="role-student-btn" onclick="selectRole('student')" class="role-option flex flex-col items-center justify-center p-4 rounded-2xl border transition-all cursor-pointer">
+                            <span class="text-sm font-medium">学生</span>
+                            <span class="text-[11px] opacity-70 mt-0.5">質問・回答</span>
+                        </button>
+                        <button type="button" id="role-professor-btn" onclick="selectRole('professor')" class="role-option flex flex-col items-center justify-center p-4 rounded-2xl border transition-all cursor-pointer">
+                            <span class="text-sm font-medium">教授</span>
+                            <span class="text-[11px] opacity-70 mt-0.5">回答・ピックアップ</span>
+                        </button>
+                    </div>
+                </div>
 
-  async function handleQuestionSubmit(e) {
-    e.preventDefault();
-    if (!currentUser) return;
-    const textarea = document.getElementById('question-input');
-    const content = textarea.value.trim();
-    if (!content && !pendingQuestionImageUrl) {
-      showToast('質問内容または画像を入力してください');
-      return;
-    }
-    // 【書き換え】Firestoreへ新規質問を追加
-    await addDoc(collection(db, "questions"), {
-      content,
-      imageUrl: pendingQuestionImageUrl || '',
-      authorName: isAnonymous ? '匿名' : currentUser.name,
-      authorAvatar: isAnonymous ? '' : (currentUser.avatarUrl || ''),
-      authorId: LOCAL_UID,
-      authorRole: currentUser.role,
-      isAnonymous,
-      createdAtMs: Date.now(),
-      isPickedUp: false,
-      likedBy: [],
-      answers: []
-    });
-    textarea.value = '';
-    clearQuestionImage();
-    if (currentFilter === 'pickup') setFilter('all');
-    showToast(isAnonymous ? '匿名で質問を送信しました' : '質問を送信しました');
-  }
+                <button type="submit" id="auth-submit-btn" class="w-full py-3.5 px-6 rounded-2xl bg-[#1d1d1f] hover:bg-black text-white font-medium text-sm tracking-wide shadow-lg shadow-black/10 transition-all active:scale-[0.98] mt-2 cursor-pointer">
+                    はじめる
+                </button>
+            </form>
+        </div>
+    </div>
 
-  async function togglePickup(questionId) {
-    if (!currentUser || currentUser.role !== 'professor') return;
-    const q = questions.find(item => item.id === questionId);
-    if (!q) return;
-    // 【書き換え】ピックアップ状態をFirestoreで更新
-    await updateDoc(doc(db, "questions", questionId), { isPickedUp: !q.isPickedUp });
-    showToast(q.isPickedUp ? 'ピックアップを解除しました' : 'ピックアップしました');
-  }
+    <div id="app-shell" class="hidden flex-1 flex flex-col w-full max-w-3xl mx-auto px-4 sm:px-6 pb-16">
+        <header class="sticky top-4 z-30 mt-4 mb-6">
+            <div class="glass-panel shadow-glass rounded-full px-4 sm:px-5 py-2.5 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-full bg-white/80 border border-white flex items-center justify-center text-[#0071e3] shadow-sm">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 01-2.555-.337A5.972 5.972 0 015.41 20.97a5.969 5.969 0 01-.474-.065 4.48 4.48 0 00.978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25z" />
+                        </svg>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="font-semibold text-[15px] tracking-tight text-slate-800">マドグチ</span>
+                        <span class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 text-[10px] font-medium">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                            LIVE
+                        </span>
+                    </div>
+                </div>
 
-  async function toggleLike(questionId) {
-    const q = questions.find(item => item.id === questionId);
-    if (!q) return;
-    const idx = q.likedBy.indexOf(LOCAL_UID);
-    let newLikedBy = [...q.likedBy];
-    if (idx >= 0) newLikedBy.splice(idx, 1);
-    else newLikedBy.push(LOCAL_UID);
-    // 【書き換え】「気になる」の配列をFirestoreで更新
-    await updateDoc(doc(db, "questions", questionId), { likedBy: newLikedBy });
-  }
+                <button onclick="openAuthModal()" class="group flex items-center gap-2.5 pl-1.5 pr-3 py-1 rounded-full bg-white/50 hover:bg-white/85 border border-white/80 transition-all shadow-sm cursor-pointer" title="アカウント設定を変更">
+                    <div id="header-avatar" class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold text-white bg-slate-700 overflow-hidden shrink-0"></div>
+                    <div class="hidden sm:flex flex-col items-start text-left">
+                        <span id="header-username" class="text-xs font-semibold text-slate-800 leading-tight max-w-[110px] truncate"></span>
+                        <span id="header-role" class="text-[10px] font-medium text-slate-500 leading-tight"></span>
+                    </div>
+                    <span id="header-role-mobile" class="sm:hidden text-xs font-semibold text-slate-700"></span>
+                </button>
+            </div>
+        </header>
 
-  async function submitAnswer(e, questionId) {
-    e.preventDefault();
-    if (!currentUser) return;
-    const input = document.getElementById(`answer-input-${questionId}`);
-    const text = input.value.trim();
-    const imageUrl = pendingAnswerImages[questionId] || '';
-    if (!text && !imageUrl) {
-      showToast('回答内容または画像を入力してください');
-      return;
-    }
-    const q = questions.find(item => item.id === questionId);
-    if (!q) return;
-    const newAnswers = [...q.answers, {
-      id: 'a-' + Date.now(),
-      authorId: LOCAL_UID,
-      authorName: currentUser.name,
-      authorAvatar: currentUser.avatarUrl || '',
-      authorRole: currentUser.role,
-      content: text,
-      imageUrl,
-      createdAtMs: Date.now()
-    }];
-    // 【書き換え】回答配列をFirestoreで更新
-    await updateDoc(doc(db, "questions", questionId), { answers: newAnswers });
-    input.value = '';
-    clearAnswerImage(questionId);
-    showToast('回答を投稿しました');
-  }
+        <section class="glass-panel shadow-glass rounded-[26px] p-5 sm:p-6 mb-7 animate-fade-up">
+            <form id="question-form">
+                <textarea id="question-input" rows="3" maxlength="500" placeholder="ゼミのテーマや授業で気になることを気軽に質問してみましょう..." class="w-full bg-transparent text-[15px] sm:text-base text-slate-800 placeholder-slate-400/90 resize-none focus:outline-none leading-relaxed"></textarea>
 
-  // --- 以下のUI処理関数（リセット、画像圧縮、モーダル、描画処理など）は変更ありません。 ---
-  // --- 元コードの「compressImageFile」から「escapeHtml」までの関数群を、この真下にそのまま残して貼り付けてください。 ---
+                <div id="question-image-preview-wrap" class="hidden mt-2 mb-3">
+                    <div class="relative inline-block">
+                        <img id="question-image-preview" src="" alt="添付画像プレビュー" class="max-h-48 rounded-2xl border border-white/80 shadow-sm object-cover">
+                        <button type="button" onclick="clearQuestionImage()" class="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-slate-900/80 hover:bg-black text-white flex items-center justify-center shadow-md cursor-pointer" aria-label="画像を削除">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                    </div>
+                </div>
 
-  initApp();
-</script>
+                <div class="flex flex-wrap items-center justify-between gap-3 pt-4 mt-2 border-t border-slate-200/60">
+                    <div class="flex items-center gap-3.5">
+                        <div class="flex items-center gap-2.5">
+                            <button type="button" id="anon-toggle" role="switch" aria-checked="true" data-checked="true" onclick="toggleAnonymous()" class="ios-switch">
+                                <span class="ios-switch-thumb"></span>
+                            </button>
+                            <div class="flex flex-col">
+                                <span id="anon-label" class="text-xs font-semibold text-slate-700">匿名で送る</span>
+                                <span id="anon-sublabel" class="text-[11px] text-slate-400">名前は表示されません</span>
+                            </div>
+                        </div>
+                        <div class="h-6 w-px bg-slate-300/60"></div>
+                        <label for="question-image-input" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/55 hover:bg-white/90 border border-white/80 text-slate-600 hover:text-[#0071e3] text-xs font-medium transition-all cursor-pointer shadow-sm">
+                            <span class="hidden sm:inline">画像</span>
+                        </label>
+                        <input type="file" id="question-image-input" accept="image/*" class="hidden" onchange="handleQuestionImageChange(event)">
+                    </div>
+
+                    <button type="submit" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-sm font-medium shadow-md shadow-blue-500/20 transition-all active:scale-95 cursor-pointer">
+                        <span>質問を送る</span>
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <div class="flex items-center justify-between gap-3 mb-5">
+            <div class="glass-panel p-1 rounded-full inline-flex items-center gap-1 shadow-glass-sm w-full sm:w-auto">
+                <button onclick="setFilter('all')" id="filter-all" class="filter-tab flex-1 sm:flex-none px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-all cursor-pointer">
+                    すべて <span id="count-all" class="ml-1 opacity-60 text-xs">0</span>
+                </button>
+                <button onclick="setFilter('pickup')" id="filter-pickup" class="filter-tab flex-1 sm:flex-none px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-all cursor-pointer">
+                    授業で回答 <span id="count-pickup" class="ml-1 opacity-60 text-xs">0</span>
+                </button>
+                <button onclick="setFilter('unanswered')" id="filter-unanswered" class="filter-tab flex-1 sm:flex-none px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-all cursor-pointer">
+                    未回答 <span id="count-unanswered" class="ml-1 opacity-60 text-xs">0</span>
+                </button>
+            </div>
+        </div>
+
+        <main id="questions-list" class="space-y-4"></main>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+        import { getFirestore, collection, addDoc, doc, updateDoc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCxPRI1PqZxH-MjxBYrCBL5ZJu9Qs9JkIE",
+            authDomain: "nmasu-475fc.firebaseapp.com",
+            projectId: "nmasu-475fc",
+            storageBucket: "nmasu-475fc.firebasestorage.app",
+            messagingSenderId: "435529346451",
+            appId: "1:435529346451:web:7ea39b599044b89ce3cc66",
+            measurementId: "G-WE0XX7H3G9"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        const STORAGE_PROFILE_KEY = 'madoguchi_local_profile_v1';
+        const LOCAL_UID = 'local-user-1';
+
+        let currentUser = null;
+        let selectedRoleInModal = 'student';
+        let pendingAvatarDataUrl = '';
+        let pendingQuestionImageUrl = '';
+        const pendingAnswerImages = {};
+        let isAnonymous = true;
+        let currentFilter = 'all';
+        let questions = [];
+
+        function selectRole(role) {
+            selectedRoleInModal = role;
+            const studentBtn = document.getElementById('role-student-btn');
+            const profBtn = document.getElementById('role-professor-btn');
+            const active = ['bg-[#0071e3]/10', 'border-[#0071e3]', 'text-[#0071e3]', 'shadow-sm'];
+            const inactive = ['bg-white/40', 'border-white/70', 'text-slate-600', 'hover:bg-white/70'];
+            if (role === 'student') {
+                studentBtn.classList.add(...active); studentBtn.classList.remove(...inactive);
+                profBtn.classList.add(...inactive); profBtn.classList.remove(...active);
+            } else {
+                profBtn.classList.add(...active); profBtn.classList.remove(...inactive);
+                studentBtn.classList.add(...inactive); studentBtn.classList.remove(...active);
+            }
+        }
+
+        function loadState() {
+            try {
+                const rawProfile = localStorage.getItem(STORAGE_PROFILE_KEY);
+                if (rawProfile) currentUser = JSON.parse(rawProfile);
+            } catch (e) { currentUser = null; }
+        }
+
+        function initApp() {
+            loadState();
+            selectRole('student');
+            document.getElementById('auth-form').addEventListener('submit', handleAuthSubmit);
+            document.getElementById('question-form').addEventListener('submit', handleQuestionSubmit);
+
+            onSnapshot(query(collection(db, "questions"), orderBy("createdAtMs", "desc")), (snapshot) => {
+                questions = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                renderQuestions();
+            });
+
+            if (currentUser) enterApp(false);
+            else openAuthModal();
+        }
+
+        function handleAuthSubmit(e) {
+            e.preventDefault();
+            const name = document.getElementById('user-name-input').value.trim();
+            if (!name) return;
+            currentUser = { id: LOCAL_UID, name, role: selectedRoleInModal, avatarUrl: pendingAvatarDataUrl || '' };
+            localStorage.setItem(STORAGE_PROFILE_KEY, JSON.stringify(currentUser));
+            enterApp(true);
+        }
+
+        function enterApp(showToastFlag) {
+            updateHeaderUI();
+            updateAnonLabels();
+            closeAuthModal();
+            document.getElementById('app-shell').classList.remove('hidden');
+            if (showToastFlag && currentUser) {
+                showToast(`${currentUser.name}（${currentUser.role === 'professor' ? '教授' : '学生'}）として保存しました`);
+            }
+        }
+
+        function openAuthModal() {
+            const modal = document.getElementById('auth-modal');
+            const closeBtn = document.getElementById('close-auth-btn');
+            if (currentUser) {
+                closeBtn.classList.remove('hidden');
+                document.getElementById('user-name-input').value = currentUser.name;
+                pendingAvatarDataUrl = currentUser.avatarUrl || '';
+                selectRole(currentUser.role);
+            } else {
+                closeBtn.classList.add('hidden');
+                pendingAvatarDataUrl = '';
+            }
+            renderAuthAvatarPreview();
+            modal.classList.remove('hidden');
+        }
+
+        function closeAuthModal() {
+            if (!currentUser) return;
+            document.getElementById('auth-modal').classList.add('hidden');
+        }
+
+        function updateHeaderUI() {
+            if (!currentUser) return;
+            const avatar = document.getElementById('header-avatar');
+            document.getElementById('header-username').textContent = currentUser.name;
+            if (currentUser.avatarUrl) {
+                avatar.className = 'w-7 h-7 rounded-full overflow-hidden border border-white shadow-sm shrink-0';
+                avatar.innerHTML = `<img src="${currentUser.avatarUrl}" alt="${escapeHtml(currentUser.name)}" class="w-full h-full object-cover">`;
+            } else {
+                avatar.className = `w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold text-white ${currentUser.role === 'professor' ? 'bg-[#0071e3]' : 'bg-slate-700'} shrink-0`;
+                avatar.textContent = currentUser.name.charAt(0).toUpperCase();
+            }
+            const isProf = currentUser.role === 'professor';
+            document.getElementById('header-role').textContent = isProf ? '教授アカウント' : '学生アカウント';
+            document.getElementById('header-role').className = `text-[10px] font-semibold leading-tight ${isProf ? 'text-[#0071e3]' : 'text-slate-500'}`;
+            document.getElementById('header-role-mobile').textContent = isProf ? '教授' : '学生';
+        }
+
+        async function handleQuestionSubmit(e) {
+            e.preventDefault();
+            if (!currentUser) return;
+            const textarea = document.getElementById('question-input');
+            const content = textarea.value.trim();
+            if (!content && !pendingQuestionImageUrl) {
+                showToast('質問内容または画像を入力してください');
+                return;
+            }
+            await addDoc(collection(db, "questions"), {
+                content,
+                imageUrl: pendingQuestionImageUrl || '',
+                authorName: isAnonymous ? '匿名' : currentUser.name,
+                authorAvatar: isAnonymous ? '' : (currentUser.avatarUrl || ''),
+                authorId: LOCAL_UID,
+                authorRole: currentUser.role,
+                isAnonymous,
+                createdAtMs: Date.now(),
+                isPickedUp: false,
+                likedBy: [],
+                answers: []
+            });
+            textarea.value = '';
+            clearQuestionImage();
+            if (currentFilter === 'pickup') setFilter('all');
+            showToast(isAnonymous ? '匿名で質問を送信しました' : '質問を送信しました');
+        }
+
+        async function togglePickup(questionId) {
+            if (!currentUser || currentUser.role !== 'professor') return;
+            const q = questions.find(item => item.id === questionId);
+            if (!q) return;
+            await updateDoc(doc(db, "questions", questionId), { isPickedUp: !q.isPickedUp });
+            showToast(q.isPickedUp ? 'ピックアップを解除しました' : 'ピックアップしました');
+        }
+
+        async function toggleLike(questionId) {
+            const q = questions.find(item => item.id === questionId);
+            if (!q) return;
+            const idx = q.likedBy.indexOf(LOCAL_UID);
+            const newLikedBy = [...q.likedBy];
+            if (idx >= 0) newLikedBy.splice(idx, 1);
+            else newLikedBy.push(LOCAL_UID);
+            await updateDoc(doc(db, "questions", questionId), { likedBy: newLikedBy });
+        }
+
+        async function submitAnswer(e, questionId) {
+            e.preventDefault();
+            if (!currentUser) return;
+            const input = document.getElementById(`answer-input-${questionId}`);
+            const text = input.value.trim();
+            const imageUrl = pendingAnswerImages[questionId] || '';
+            if (!text && !imageUrl) {
+                showToast('回答内容または画像を入力してください');
+                return;
+            }
+            const q = questions.find(item => item.id === questionId);
+            if (!q) return;
+            const newAnswers = [...q.answers, {
+                id: 'a-' + Date.now(),
+                authorId: LOCAL_UID,
+                authorName: currentUser.name,
+                authorAvatar: currentUser.avatarUrl || '',
+                authorRole: currentUser.role,
+                content: text,
+                imageUrl,
+                createdAtMs: Date.now()
+            }];
+            await updateDoc(doc(db, "questions", questionId), { answers: newAnswers });
+            input.value = '';
+            clearAnswerImage(questionId);
+            showToast('回答を投稿しました');
+        }
+
+        async function handleAvatarFileChange(e) {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            try {
+                pendingAvatarDataUrl = await compressImageFile(file, { maxWidth: 160, maxHeight: 160, squareCrop: true, quality: 0.78 });
+                renderAuthAvatarPreview();
+            } catch { showToast('画像の読み込みに失敗しました'); }
+            finally { e.target.value = ''; }
+        }
+
+        function removePendingAvatar() {
+            pendingAvatarDataUrl = '';
+            renderAuthAvatarPreview();
+        }
+
+        function renderAuthAvatarPreview() {
+            const preview = document.getElementById('auth-avatar-preview');
+            const removeBtn = document.getElementById('remove-avatar-btn');
+            if (pendingAvatarDataUrl) {
+                preview.innerHTML = `<img src="${pendingAvatarDataUrl}" alt="アイコン" class="w-full h-full object-cover">`;
+                removeBtn.classList.remove('hidden');
+            } else {
+                preview.innerHTML = `<svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" /></svg>`;
+                removeBtn.classList.add('hidden');
+            }
+        }
+
+        async function handleQuestionImageChange(e) {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            try {
+                pendingQuestionImageUrl = await compressImageFile(file);
+                document.getElementById('question-image-preview').src = pendingQuestionImageUrl;
+                document.getElementById('question-image-preview-wrap').classList.remove('hidden');
+            } catch { showToast('画像の読み込みに失敗しました'); }
+            finally { e.target.value = ''; }
+        }
+
+        function clearQuestionImage() {
+            pendingQuestionImageUrl = '';
+            document.getElementById('question-image-preview').src = '';
+            document.getElementById('question-image-preview-wrap').classList.add('hidden');
+        }
+
+        function toggleAnonymous() {
+            isAnonymous = !isAnonymous;
+            const el = document.getElementById('anon-toggle');
+            el.setAttribute('data-checked', String(isAnonymous));
+            el.setAttribute('aria-checked', String(isAnonymous));
+            updateAnonLabels();
+        }
+
+        function updateAnonLabels() {
+            const label = document.getElementById('anon-label');
+            const sub = document.getElementById('anon-sublabel');
+            if (isAnonymous) {
+                label.textContent = '匿名で送る';
+                sub.textContent = '名前は表示されません';
+            } else {
+                label.textContent = `${currentUser ? currentUser.name : '登録名'} として送る`;
+                sub.textContent = '登録した名前が表示されます';
+            }
+        }
+
+        async function handleAnswerImageChange(e, questionId) {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            try {
+                pendingAnswerImages[questionId] = await compressImageFile(file, { maxWidth: 640, maxHeight: 640, quality: 0.68 });
+                const wrap = document.getElementById(`answer-img-wrap-${questionId}`);
+                const img = document.getElementById(`answer-img-preview-${questionId}`);
+                if (wrap && img) {
+                    img.src = pendingAnswerImages[questionId];
+                    wrap.classList.remove('hidden');
+                }
+            } catch { showToast('画像の読み込みに失敗しました'); }
+            finally { e.target.value = ''; }
+        }
+
+        function clearAnswerImage(questionId) {
+            delete pendingAnswerImages[questionId];
+            const wrap = document.getElementById(`answer-img-wrap-${questionId}`);
+            const img = document.getElementById(`answer-img-preview-${questionId}`);
+            if (wrap && img) {
+                img.src = '';
+                wrap.classList.add('hidden');
+            }
+        }
+
+        function openLightbox(src) {
+            if (!src) return;
+            document.getElementById('lightbox-img').src = src;
+            document.getElementById('image-lightbox').classList.remove('hidden');
+        }
+
+        function closeLightbox() {
+            document.getElementById('image-lightbox').classList.add('hidden');
+            document.getElementById('lightbox-img').src = '';
+        }
+
+        function setFilter(filter) {
+            currentFilter = filter;
+            renderQuestions();
+        }
+
+        function compressImageFile(file, { maxWidth = 800, maxHeight = 800, squareCrop = false, quality = 0.72 } = {}) {
+            return new Promise((resolve, reject) => {
+                if (!file || !file.type.startsWith('image/')) {
+                    reject(new Error('画像ファイルを選択してください'));
+                    return;
+                }
+                const reader = new FileReader();
+                reader.onerror = () => reject(new Error('読み込み失敗'));
+                reader.onload = (ev) => {
+                    const img = new Image();
+                    img.onerror = () => reject(new Error('解析失敗'));
+                    img.onload = () => {
+                        const canvas = document.createElement('canvas');
+                        const ctx = canvas.getContext('2d');
+                        if (squareCrop) {
+                            const size = Math.min(img.width, img.height);
+                            canvas.width = maxWidth;
+                            canvas.height = maxHeight;
+                            ctx.drawImage(img, (img.width - size) / 2, (img.height - size) / 2, size, size, 0, 0, maxWidth, maxHeight);
+                        } else {
+                            const ratio = Math.min(maxWidth / img.width, maxHeight / img.height, 1);
+                            canvas.width = Math.round(img.width * ratio);
+                            canvas.height = Math.round(img.height * ratio);
+                            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                        }
+                        resolve(canvas.toDataURL('image/jpeg', quality));
+                    };
+                    img.src = ev.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function renderQuestions() {
+            const container = document.getElementById('questions-list');
+            document.getElementById('count-all').textContent = questions.length;
+            document.getElementById('count-pickup').textContent = questions.filter(q => q.isPickedUp).length;
+            document.getElementById('count-unanswered').textContent = questions.filter(q => q.answers.length === 0).length;
+
+            ['all', 'pickup', 'unanswered'].forEach(tab => {
+                const el = document.getElementById(`filter-${tab}`);
+                if (tab === currentFilter) {
+                    el.classList.add('bg-white/95', 'text-slate-900', 'shadow-sm');
+                    el.classList.remove('text-slate-500');
+                } else {
+                    el.classList.remove('bg-white/95', 'text-slate-900', 'shadow-sm');
+                    el.classList.add('text-slate-500');
+                }
+            });
+
+            let filtered = questions;
+            if (currentFilter === 'pickup') filtered = questions.filter(q => q.isPickedUp);
+            else if (currentFilter === 'unanswered') filtered = questions.filter(q => q.answers.length === 0);
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="glass-panel rounded-[26px] p-12 text-center shadow-glass-sm"><p class="text-sm font-medium text-slate-600">該当する質問はまだありません</p></div>`;
+                return;
+            }
+
+            const isProf = currentUser && currentUser.role === 'professor';
+            container.innerHTML = filtered.map(q => {
+                const liked = q.likedBy.includes(LOCAL_UID);
+                const answersHtml = q.answers.map(ans => {
+                    const isProfAns = ans.authorRole === 'professor';
+                    return `
+                        <div class="rounded-2xl p-3.5 sm:p-4 ${isProfAns ? 'bg-white/75 border border-blue-200/70' : 'bg-white/45 border border-white/70'}">
+                            <div class="flex items-center justify-between gap-2 mb-1.5">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs font-semibold text-slate-800">${escapeHtml(ans.authorName)}</span>
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${isProfAns ? 'bg-[#0071e3]/10 text-[#0071e3]' : 'bg-slate-500/10 text-slate-500'}">${isProfAns ? '教授' : 'ゼミ生'}</span>
+                                </div>
+                                <span class="text-[11px] text-slate-400">${escapeHtml(formatRelativeTime(ans.createdAtMs))}</span>
+                            </div>
+                            ${ans.content ? `<p class="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">${escapeHtml(ans.content)}</p>` : ''}
+                            ${ans.imageUrl ? `<img src="${ans.imageUrl}" alt="回答画像" onclick="openLightbox(this.src)" class="mt-2 max-h-56 rounded-xl border border-white/80 object-cover cursor-zoom-in">` : ''}
+                        </div>
+                    `;
+                }).join('');
+
+                const pendingImg = pendingAnswerImages[q.id] || '';
+                return `
+                    <article class="${q.isPickedUp ? 'glass-panel glass-pickup shadow-pickup' : 'glass-panel shadow-glass hover:shadow-glass-hover'} rounded-[26px] p-5 sm:p-6 transition-all">
+                        ${q.isPickedUp ? `<div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0071e3]/10 border border-[#0071e3]/20 text-[#0071e3] text-[11px] font-semibold mb-3">ゼミの授業で回答予定</div>` : ''}
+                        <div class="flex items-center justify-between gap-3 mb-3.5">
+                            <div>
+                                <div class="text-sm font-semibold text-slate-800">${escapeHtml(q.authorName)}</div>
+                                <div class="text-[11px] text-slate-400">${escapeHtml(formatRelativeTime(q.createdAtMs))}</div>
+                            </div>
+                            ${isProf ? `<button onclick="togglePickup('${q.id}')" class="px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer ${q.isPickedUp ? 'bg-[#0071e3] text-white' : 'bg-white/60 text-slate-600 border border-white/80'}">${q.isPickedUp ? 'ピックアップ中' : '授業でピックアップ'}</button>` : ''}
+                        </div>
+                        ${q.content ? `<p class="text-[15px] sm:text-base text-slate-800 leading-relaxed whitespace-pre-wrap mb-4">${escapeHtml(q.content)}</p>` : ''}
+                        ${q.imageUrl ? `<div class="mb-4"><img src="${q.imageUrl}" alt="質問画像" onclick="openLightbox(this.src)" class="max-h-72 rounded-2xl border border-white/80 object-cover cursor-zoom-in"></div>` : ''}
+                        <div class="flex items-center gap-4 pb-4 border-b border-slate-200/60">
+                            <button onclick="toggleLike('${q.id}')" class="text-xs font-medium cursor-pointer ${liked ? 'text-[#0071e3]' : 'text-slate-500'}">気になる ${q.likedBy.length > 0 ? q.likedBy.length : ''}</button>
+                            <span class="text-xs font-medium text-slate-500">回答 ${q.answers.length}件</span>
+                        </div>
+                        <div class="mt-4 space-y-2.5">
+                            ${answersHtml}
+                            <div id="answer-img-wrap-${q.id}" class="${pendingImg ? '' : 'hidden'} pt-1">
+                                <div class="relative inline-block">
+                                    <img id="answer-img-preview-${q.id}" src="${pendingImg}" alt="回答プレビュー" class="max-h-32 rounded-xl border border-white/80 object-cover">
+                                    <button type="button" onclick="clearAnswerImage('${q.id}')" class="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-slate-900/80 text-white text-xs cursor-pointer">×</button>
+                                </div>
+                            </div>
+                            <form onsubmit="submitAnswer(event, '${q.id}')" class="flex items-center gap-2 pt-1">
+                                <label for="answer-img-input-${q.id}" class="px-2.5 py-2 rounded-full bg-white/55 hover:bg-white/90 border border-white/80 text-xs text-slate-600 cursor-pointer shrink-0">画像</label>
+                                <input type="file" id="answer-img-input-${q.id}" accept="image/*" class="hidden" onchange="handleAnswerImageChange(event, '${q.id}')">
+                                <input type="text" id="answer-input-${q.id}" maxlength="400" placeholder="${currentUser ? escapeHtml(currentUser.name) : ''}として回答を書く..." class="glass-input flex-1 px-4 py-2.5 rounded-full text-sm text-slate-800 placeholder-slate-400">
+                                <button type="submit" class="px-4 py-2.5 rounded-full bg-slate-900/90 hover:bg-black text-white text-xs font-medium cursor-pointer shrink-0">返信</button>
+                            </form>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        function formatRelativeTime(ts) {
+            if (!ts) return '';
+            const diffSec = Math.floor((Date.now() - ts) / 1000);
+            if (diffSec < 60) return 'たった今';
+            const diffMin = Math.floor(diffSec / 60);
+            if (diffMin < 60) return `${diffMin}分前`;
+            const diffHour = Math.floor(diffMin / 60);
+            if (diffHour < 24) return `${diffHour}時間前`;
+            const d = new Date(ts);
+            return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        }
+
+        function showToast(msg) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'glass-panel-strong shadow-glass px-4 py-3 rounded-2xl text-xs sm:text-sm font-medium text-slate-800 text-center animate-fade-up';
+            toast.textContent = msg;
+            container.appendChild(toast);
+            setTimeout(() => toast.remove(), 2500);
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+        }
+
+        window.selectRole = selectRole;
+        window.togglePickup = togglePickup;
+        window.toggleLike = toggleLike;
+        window.submitAnswer = submitAnswer;
+        window.openAuthModal = openAuthModal;
+        window.closeAuthModal = closeAuthModal;
+        window.handleAvatarFileChange = handleAvatarFileChange;
+        window.removePendingAvatar = removePendingAvatar;
+        window.handleQuestionImageChange = handleQuestionImageChange;
+        window.clearQuestionImage = clearQuestionImage;
+        window.toggleAnonymous = toggleAnonymous;
+        window.handleAnswerImageChange = handleAnswerImageChange;
+        window.clearAnswerImage = clearAnswerImage;
+        window.openLightbox = openLightbox;
+        window.closeLightbox = closeLightbox;
+        window.setFilter = setFilter;
+
+        initApp();
+    </script>
+</body>
+</html>
